@@ -115,10 +115,10 @@ func TestDigestsCataloger_MixFileTypes(t *testing.T) {
 			path:     "/file-1.txt",
 			expected: "888c139e550867814eb7c33b84d76e4d",
 		},
-		// this is difficult to reproduce in a cross-platform way
-		//{
-		//	path: "/hardlink-1",
-		//},
+		{
+			path:     "/hardlink-1",
+			expected: "888c139e550867814eb7c33b84d76e4d",
+		},
 		{
 			path: "/symlink-1",
 		},
@@ -153,6 +153,11 @@ func TestDigestsCataloger_MixFileTypes(t *testing.T) {
 
 			if len(actual[l.Coordinates]) == 0 {
 				if test.expected != "" {
+					t.Logf("looking for path=%q coordinates=%+v", test.path, l.Coordinates)
+					t.Logf("actual has %d entries", len(actual))
+					for coord := range actual {
+						t.Logf("  found coordinate: %+v", coord)
+					}
 					t.Fatalf("no digest found, but expected one")
 				}
 

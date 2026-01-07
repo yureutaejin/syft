@@ -204,11 +204,21 @@ func (r *ContainerImageAllLayers) FileContentsByLocation(location file.Location)
 
 	switch entry.Type {
 	case stereoscopeFile.TypeSymLink, stereoscopeFile.TypeHardLink:
-		// the location we are searching may be a symlink, we should always work with the resolved file
-		newLocation := r.RelativeFileByPath(location, location.AccessPath)
+		// the location we are searching may be a symlink or hardlink, we should always work with the resolved file
+		// use the link destination from metadata to find the target file
+		linkPath := entry.Metadata.LinkDestination
+		if linkPath == "" {
+			// fall back to using access path if link destination is not available
+			linkPath = location.AccessPath
+		}
+		// ensure link path is absolute (prepend / if not already absolute)
+		if len(linkPath) > 0 && linkPath[0] != '/' {
+			linkPath = "/" + linkPath
+		}
+		newLocation := r.RelativeFileByPath(location, linkPath)
 		if newLocation == nil {
 			// this is a dead link
-			return nil, fmt.Errorf("no contents for location=%q", location.AccessPath)
+			return nil, fmt.Errorf("no contents for location=%q (link destination=%q)", location.AccessPath, linkPath)
 		}
 		location = *newLocation
 	case stereoscopeFile.TypeDirectory:

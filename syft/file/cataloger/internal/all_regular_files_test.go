@@ -62,17 +62,18 @@ func Test_allRegularFiles(t *testing.T) {
 			realLocations := strset.New()
 			virtualLocations := strset.New()
 			for _, l := range locations {
+				t.Logf("found location: RealPath=%q AccessPath=%q", l.RealPath, l.AccessPath)
 				realLocations.Add(l.RealPath)
 				if l.AccessPath != "" {
 					virtualLocations.Add(l.AccessPath)
 				}
 			}
 
-			// this is difficult to reproduce in a cross-platform way
-			realLocations.Remove("/hardlink-1")
-			virtualLocations.Remove("/hardlink-1")
-			tt.wantRealPaths.Remove("/hardlink-1")
-			tt.wantAccessPaths.Remove("/hardlink-1")
+			// Hard links should now be included after the fix
+			// realLocations.Remove("/hardlink-1")
+			// virtualLocations.Remove("/hardlink-1")
+			// tt.wantRealPaths.Remove("/hardlink-1")
+			// tt.wantAccessPaths.Remove("/hardlink-1")
 
 			assert.ElementsMatch(t, tt.wantRealPaths.List(), realLocations.List(), "real paths differ: "+cmp.Diff(tt.wantRealPaths.List(), realLocations.List()))
 			assert.ElementsMatch(t, tt.wantAccessPaths.List(), virtualLocations.List(), "virtual paths differ: "+cmp.Diff(tt.wantAccessPaths.List(), virtualLocations.List()))

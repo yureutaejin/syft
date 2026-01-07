@@ -76,6 +76,21 @@ func (i *Cataloger) Catalog(ctx context.Context, resolver file.Resolver, coordin
 	}, func(location file.Location, digests []file.Digest) {
 		if len(digests) > 0 {
 			results[location.Coordinates] = digests
+			
+			// For files with multiple hard links, store the digest using AccessPath 
+			// so each hard link can be found independently.
+			// We detect hard links by checking if RealPath != AccessPath after resolution
+			meta, err := resolver.FileMetadataByLocation(location)
+			if err == nil && location.RealPath != location.AccessPath {
+				// This indicates the file was resolved through a hard link
+				// Create coordinates using AccessPath instead of RealPath
+				accessCoords := file.Coordinates{
+					RealPath:     location.AccessPath,
+					FileSystemID: location.Coordinates.FileSystemID,
+				}
+				log.Debugf("file digests cataloger storing hard link digest: realPath=%s accessPath=%s type=%s", location.RealPath, location.AccessPath, meta.Type)
+				results[accessCoords] = digests
+			}
 		}
 	})
 
@@ -93,13 +108,17 @@ func (i *Cataloger) catalogLocation(ctx context.Context, resolver file.Resolver,
 		return nil, err
 	}
 
-	// we should only attempt to report digests for files that are regular files (don't attempt to resolve links)
-	if meta.Type != stereoscopeFile.TypeRegular {
+	// we should only attempt to report digests for files that are regular files or hard links
+	// Note: FileContentsByLocation will automatically resolve hard links to their target,
+	// so we can safely include TypeHardLink here. Symlinks should not be included as they
+	// may create cycles or point to non-existent files.
+	if meta.Type != stereoscopeFile.TypeRegular && meta.Type != stereoscopeFile.TypeHardLink {
 		return nil, ErrUndigestableFile
 	}
 
 	contentReader, err := resolver.FileContentsByLocation(location)
 	if err != nil {
+		log.Debugf("file digests cataloger unable to get contents for %q (type=%s): %+v", location.RealPath, meta.Type, err)
 		return nil, err
 	}
 	defer internal.CloseAndLogError(contentReader, location.AccessPath)

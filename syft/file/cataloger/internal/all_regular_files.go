@@ -25,7 +25,8 @@ func AllRegularFiles(ctx context.Context, resolver file.Resolver) (locations []f
 				continue
 			}
 
-			if metadata.Type != stereoscopeFile.TypeRegular {
+			// Include regular files and hard links (which point to regular files with the same content)
+			if metadata.Type != stereoscopeFile.TypeRegular && metadata.Type != stereoscopeFile.TypeHardLink {
 				continue
 			}
 			locations = append(locations, resolvedLocation)
